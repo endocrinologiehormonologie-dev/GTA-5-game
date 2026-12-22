@@ -191,6 +191,212 @@ const Npc = (() => {
     return m;
   }
 
+
+  // ------------------------------------------------------------ human crowd
+  // Every pedestrian shares one skeleton so a single shader rig can animate
+  // them: hip 0.90, knee 0.50, shoulder 1.42, elbow 1.14, arms at ±0.225,
+  // legs at ±0.105. Variation comes from the preset (body build, outfit, hair,
+  // skin) and from the per-instance scale and shirt tint.
+
+  const darken = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+
+  // Arc of an ellipse, used for open shells like a hijab.
+  function arcRing(y, rx, rz, a0, a1, n) {
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      const a = a0 + (a1 - a0) * (k / (n - 1));
+      out.push([Math.sin(a) * rx, y, Math.cos(a) * rz]);
+    }
+    return out;
+  }
+
+  // Cheap dome (8 segments, 3 rows) — the full dome() is 20x8 and far too
+  // heavy for something instanced 120 times.
+  function domeLow(m, cx, cy, cz, r, mm, squash, segs, rows) {
+    segs = segs || 8;
+    rows = rows || 3;
+    const rings = [];
+    for (let i = 0; i <= rows; i++) {
+      const a = i / rows * Math.PI / 2 * 0.97;
+      const rr = r * Math.cos(a), yy = cy + r * Math.sin(a) * (squash === undefined ? 1 : squash);
+      const out = [];
+      for (let k = 0; k < segs; k++) {
+        const t = k / segs * TAU;
+        out.push([cx + Math.cos(t) * rr, yy, cz + Math.sin(t) * rr]);
+      }
+      rings.push(out);
+    }
+    m.loft(rings, mm);
+    m.cap(rings[rings.length - 1], [0, 1, 0], mm);
+    m.cap(rings[0], [0, -1, 0], mm);
+  }
+
+  function human(p) {
+    const m = new Mesh(), hd = new Mesh();
+    const N = 10;
+    const b = p.build || 1;
+    const skinCol = p.skin, hairCol = p.hair || 0x1b1410;
+    const skin = cloth(skinCol), skinD = cloth(p.skinDeep || darken(skinCol, 0.82));
+    const top = cloth(p.top, 10);                    // +10: static but tinted
+    const topM = limb => cloth(p.top, 10 + limb);    // tinted and rigged
+    const pant = cloth(p.pant), pantD = cloth(p.pantDark || darken(p.pant, 0.85));
+    const shoe = cloth(p.shoe), sole = cloth(p.sole || darken(p.shoe, 0.78));
+    const hairM = cloth(hairCol), eyeM = gloss(p.eye || 0x241a14);
+    const lipsM = cloth(p.lips || darken(skinCol, 0.72));
+    const bagM = cloth(p.bagCol || 0x24242a);
+
+    // ---- legs: thighs (1,2) and shins + feet (7,8) ------------------------
+    for (const [x, up, low] of [[0.105, 1, 7], [-0.105, 2, 8]]) {
+      const thigh = p.shorts ? cloth(skinCol, up) : cloth(p.pant, up);
+      const shin = p.shorts ? cloth(skinCol, low) : cloth(p.pant, low);
+      const cuff = p.shorts ? cloth(skinCol, low) : cloth(p.pantDark || darken(p.pant, 0.85), low);
+      m.cylinder(x, 0.475, 0, 0.079 * b, 0.098 * b, 0.44, 8, thigh, { cap: false });   // thigh 0.475..0.915
+      m.cylinder(x, 0.105, 0, 0.052, 0.076 * b, 0.30, 8, shin, { cap: false });         // shin 0.105..0.405
+      m.box(x, 0.050, 0.030, 0.104, 0.096, 0.285, shoe);                                // shoe
+      m.box(x, 0.082, 0.140, 0.092, 0.044, 0.075, shoe);                                // toe box
+      m.box(x, 0.020, 0.030, 0.110, 0.036, 0.300, sole);                                // sole
+    }
+
+    // ---- pelvis and torso ------------------------------------------------
+    loft(m, [
+      [0.855, 0.146 * b, 0.100 * b], [0.950, 0.143 * b, 0.097 * b],
+      [1.030, 0.133 * b, 0.091 * b], [1.070, 0.127 * b, 0.088 * b],
+    ], pant, N);
+    m.box(0, 1.045, 0.086 * b, 0.058, 0.030, 0.02, pantD);                    // belt buckle
+    const torso = [
+      [1.050, 0.122 * b, 0.086 * b], [1.150, 0.127 * b, 0.090 * b], [1.270, 0.150 * b, 0.101 * b],
+      [1.360, 0.172 * b, 0.099 * b], [1.420, 0.192 * b, 0.100 * b], [1.448, 0.150 * b, 0.078 * b],
+      [1.474, 0.106 * b, 0.060 * b],
+    ];
+    if (p.coat) torso.unshift([0.960, 0.170 * b, 0.118 * b], [1.020, 0.162 * b, 0.110 * b]);
+    loft(m, torso, top, N);
+    if (p.chest) {
+      domeLow(m, 0.058 * b, 1.278, 0.080 * b, 0.060 * b, top, 0.85, 8, 2);
+      domeLow(m, -0.058 * b, 1.278, 0.080 * b, 0.060 * b, top, 0.85, 8, 2);
+    }
+    for (const s of [1, -1]) domeLow(m, s * 0.166 * b, 1.396, 0, 0.084 * b, top, 0.62, 8, 2);  // deltoids
+    if (p.hood) domeLow(m, 0, 1.388, -0.082 * b, 0.108 * b, top, 0.85, 10, 3);                 // hood roll
+    if (p.scarf) {
+      m.cylinder(0, 1.400, 0, 0.075, 0.070, 0.06, 10, cloth(p.scarfCol || p.top, 10));
+      m.box(0, 1.330, 0.075 * b, 0.10, 0.16, 0.02, cloth(p.scarfCol || p.top, 10));
+    }
+
+    // ---- neck and head ---------------------------------------------------
+    m.cylinder(0, 1.428, 0, 0.056, 0.050, 0.098, 8, skin);
+    loft(hd, [
+      [1.506, 0.050, 0.054], [1.518, 0.060, 0.064], [1.536, 0.066, 0.070], [1.560, 0.069, 0.073],
+      [1.590, 0.071, 0.076], [1.622, 0.070, 0.075], [1.652, 0.063, 0.069], [1.680, 0.051, 0.057],
+      [1.700, 0.029, 0.033],
+    ], skin, N);
+    // Features sit proud of the skull surface (rz ~0.074 at face height), or
+    // they disappear inside it.
+    hd.box(0, 1.598, 0.079, 0.020, 0.052, 0.030, skin);                        // nose bridge
+    hd.box(0, 1.577, 0.083, 0.024, 0.016, 0.018, skinD);                       // nose tip
+    hd.box(0, 1.563, 0.075, 0.036, 0.013, 0.016, lipsM);                       // lips
+    hd.box(0, 1.545, 0.068, 0.030, 0.010, 0.012, skinD);                       // chin crease
+    for (const s of [1, -1]) {
+      hd.box(s * 0.027, 1.612, 0.071, 0.033, 0.013, 0.010, cloth(0xe8e2d8));   // sclera
+      hd.box(s * 0.027, 1.611, 0.078, 0.012, 0.012, 0.008, eyeM);              // iris
+      hd.box(s * 0.028, 1.634, 0.073, 0.034, 0.008, 0.010, hairM);             // brow
+      hd.box(s * 0.069, 1.596, 0.000, 0.012, 0.036, 0.026, skin);              // ear
+      hd.box(s * 0.063, 1.628, 0.014, 0.017, 0.052, 0.050, hairM);             // sideburn
+    }
+
+    // ---- hair, caps, hijab ----------------------------------------------
+    const style = p.hairStyle || 'short';
+    if (style === 'buzz') {
+      loft(hd, [[1.702, 0.030, 0.034], [1.690, 0.062, 0.068], [1.672, 0.072, 0.078], [1.656, 0.073, 0.079]],
+        hairM, N, { cap: true });
+    } else if (style === 'cap') {
+      const capM = cloth(p.capCol || 0x2b3b52, 10);
+      domeLow(hd, 0, 1.672, 0, 0.090, capM, 0.80, 10, 3);
+      hd.box(0, 1.674, 0.106, 0.172, 0.015, 0.118, capM);                     // brim
+      hd.box(0, 1.640, -0.060, 0.120, 0.048, 0.036, hairM);                   // hair under the cap
+      for (const s of [1, -1]) hd.box(s * 0.062, 1.636, 0.016, 0.016, 0.045, 0.048, hairM);
+    } else if (style === 'hijab') {
+      const wrap = cloth(p.hijabCol || p.top, 10);
+      const rows = [
+        [1.452, 0.132, 0.130], [1.508, 0.122, 0.122], [1.558, 0.108, 0.112],
+        [1.608, 0.102, 0.106], [1.658, 0.100, 0.104], [1.694, 0.082, 0.088], [1.712, 0.044, 0.050],
+      ];
+      hd.loft(rows.map(([y, rx, rz]) => arcRing(y, rx, rz, 0.92, TAU - 0.92, 11)), wrap, { closed: false });
+      hd.box(0, 1.398, 0.050, 0.150, 0.180, 0.058, wrap);                     // drape on the chest
+      hd.box(0, 1.660, 0.050, 0.130, 0.040, 0.045, wrap);                     // forehead edge
+    } else {
+      loft(hd, [
+        [1.706, 0.026, 0.030], [1.696, 0.058, 0.063], [1.680, 0.073, 0.079],
+        [1.664, 0.077, 0.083], [1.650, 0.077, 0.083],
+      ], hairM, N);
+      hd.box(0, 1.670, 0.046, 0.150, 0.032, 0.058, hairM);                    // fringe
+      hd.box(0, 1.630, -0.052, 0.118, 0.080, 0.045, hairM);                   // back of the head
+      if (style === 'long') {
+        hd.box(0, 1.556, -0.060, 0.126, 0.200, 0.050, hairM);
+        for (const s of [1, -1]) hd.box(s * 0.068, 1.572, -0.006, 0.034, 0.190, 0.062, hairM);
+      } else if (style === 'bun') {
+        hd.box(0, 1.674, -0.086, 0.086, 0.080, 0.064, hairM);
+        hd.box(0, 1.620, -0.096, 0.064, 0.062, 0.050, hairM);
+      }
+    }
+    if (p.beard) {
+      hd.box(0, 1.532, 0.048, 0.094, 0.046, 0.078, hairM);                    // jaw
+      hd.box(0, 1.512, 0.052, 0.062, 0.030, 0.062, hairM);                    // chin
+      hd.box(0, 1.552, 0.078, 0.036, 0.014, 0.014, hairM);                    // moustache
+    }
+    scaleAbout(hd, 1.43, p.headScale || 1.18);
+    m.append(hd);
+
+    // ---- arms ------------------------------------------------------------
+    for (const [x, up, fore] of [[0.245, 3, 5], [-0.245, 4, 6]]) {
+      if (p.sleeve === 'long') {
+        m.cylinder(x, 1.110, 0, 0.060 * b, 0.066 * b, 0.33, 8, topM(up), { cap: false });   // sleeve
+        m.cylinder(x, 0.900, 0, 0.048, 0.057 * b, 0.23, 8, topM(fore), { cap: false });      // cuffed forearm
+      } else {
+        m.cylinder(x, 1.320, 0, 0.065 * b, 0.058 * b, 0.11, 8, topM(up));                    // short sleeve
+        m.cylinder(x, 1.120, 0, 0.046, 0.054 * b, 0.22, 8, cloth(skinCol, up), { cap: false });
+        m.cylinder(x, 0.900, 0, 0.036, 0.046, 0.23, 8, cloth(skinCol, fore), { cap: false });
+      }
+      m.box(x, 0.872, 0.012, 0.052, 0.074, 0.064, cloth(skinCol, fore));                     // hand
+      m.box(x, 0.838, 0.032, 0.048, 0.026, 0.042, cloth(skinCol, fore));                     // fingers
+    }
+    if (p.phone) {
+      m.box(0.246, 0.866, 0.062, 0.062, 0.115, 0.016, gloss(0x1b2026, 5));                   // phone
+      m.box(0.246, 0.866, 0.071, 0.050, 0.100, 0.004, gloss(0x39506a, 5));                    // screen
+    }
+    if (p.bag === 'backpack') {
+      m.box(0, 1.230, -0.150 * b, 0.215 * b, 0.300, 0.105, bagM);
+      m.box(0, 1.290, -0.205 * b, 0.120, 0.120, 0.030, bagM);                                // pocket
+      for (const s of [1, -1]) m.box(s * 0.085, 1.330, 0.070, 0.035, 0.200, 0.020, bagM);    // straps
+    } else if (p.bag === 'shoulder') {
+      m.tube([0.150, 1.430, -0.020], [-0.130, 1.030, 0.075], 0.014, 0.014, 5, bagM);
+      m.box(-0.165, 0.990, 0.090, 0.140, 0.120, 0.058, bagM);
+    }
+
+    return m;
+  }
+
+  // Eight looks, recoloured per person through the shirt tint and scale.
+  const HUMAN_LOOKS = [
+    { skin: rgb(0x8a5b3c), hair: 0x171009, hairStyle: 'short', top: rgb(0xece7dc), sleeve: 'short',
+      pant: rgb(0x3f4f6b), shoe: rgb(0xe8e6e0), sole: rgb(0xd8d4cb), build: 1.02, beard: true },
+    { skin: rgb(0xc58b62), hair: 0x2a1a12, hairStyle: 'long', top: rgb(0xf0eae0), sleeve: 'long',
+      pant: rgb(0x6b5d52), shoe: rgb(0x53443a), sole: rgb(0x3d322c), build: 0.94, chest: true },
+    { skin: rgb(0x6f4529), hair: 0x1a1310, hairStyle: 'cap', capCol: rgb(0x2b3b52), top: rgb(0xe4ded4),
+      sleeve: 'long', hood: true, pant: rgb(0x3a3f45), shoe: rgb(0xd8d4cc), sole: rgb(0xbfbbb2),
+      build: 1.05, bag: 'backpack' },
+    { skin: rgb(0xb47a52), hair: 0x1b1410, hairStyle: 'hijab', hijabCol: rgb(0xf2ece2), top: rgb(0xdfd8cc),
+      sleeve: 'long', coat: true, pant: rgb(0x2f3540), shoe: rgb(0x33302e), sole: rgb(0x242220),
+      build: 0.95, bag: 'shoulder' },
+    { skin: rgb(0xa9714b), hair: 0x241a14, hairStyle: 'buzz', top: rgb(0xece6da), sleeve: 'long',
+      pant: rgb(0x6a6252), shoe: rgb(0x2e2a26), sole: rgb(0x201d1a), build: 0.99, phone: true },
+    { skin: rgb(0xd19a73), hair: 0x3a2418, hairStyle: 'bun', top: rgb(0xf4efe6), sleeve: 'short',
+      pant: rgb(0x4a5a74), shoe: rgb(0xf0eee8), sole: rgb(0xdad7cf), build: 0.92, chest: true },
+    { skin: rgb(0x7c4a2c), hair: 0x120d0a, hairStyle: 'short', top: rgb(0xe8e3d8), sleeve: 'short',
+      pant: rgb(0x565f6a), shoe: rgb(0x23201d), sole: rgb(0x171514), build: 1.06, beard: true,
+      bag: 'shoulder' },
+    { skin: rgb(0xa06442), hair: 0x1a1210, hairStyle: 'long', top: rgb(0xe0d9cd), sleeve: 'long',
+      pant: rgb(0x4b4440), shoe: rgb(0x2a2320), sole: rgb(0x1d1917), build: 0.96, chest: true },
+  ];
+
   // ---------------------------------------------------------------- behaviour
   // A short loop on the boulevard sidewalk of block (4,0) — the block the taxi
   // spawns beside — with three photo spots she stops at.
@@ -367,5 +573,5 @@ const Npc = (() => {
     }
   }
 
-  return { stylePerson, Nadia, PATH, HOME: PATH[0] };
+  return { stylePerson, human, HUMAN_LOOKS, Nadia, PATH, HOME: PATH[0] };
 })();

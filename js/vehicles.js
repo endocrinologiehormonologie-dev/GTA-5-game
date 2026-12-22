@@ -229,28 +229,6 @@ const Vehicles = (() => {
   }
   const BUS_SPEC = { wheelR: 0.48, track: 1.14, wheelZ: [3.4, -3.2], length: 10.3 };
 
-  // ----------------------------------------------------------- pedestrians
-  function person(skin, hair, pants) {
-    const m = new Mesh();
-    const part = (color, extra) => mat(L.stucco, color, extra);
-    for (const [x, limb] of [[0.11, 1], [-0.11, 2]]) {
-      m.cylinder(x, 0.08, 0, 0.075, 0.1, 0.86, 7, part(pants, limb), { cap: false });
-      m.box(x, 0.05, 0.05, 0.14, 0.1, 0.27, part([0.16, 0.13, 0.12], limb));
-    }
-    m.cylinder(0, 0.88, 0, 0.19, 0.18, 0.18, 9, part(pants, 0));
-    m.cylinder(0, 1.02, 0, 0.18, 0.23, 0.45, 9, part([1, 1, 1], 10), { capMat: part([1, 1, 1], 10) });
-    m.dome(0, 1.46, 0, 0.23, part([1, 1, 1], 10), 0.4);
-    for (const [x, limb] of [[0.29, 3], [-0.29, 4]]) {
-      m.cylinder(x, 1.02, 0, 0.055, 0.07, 0.42, 6, part([1, 1, 1], 10 + limb));
-      m.cylinder(x, 0.78, 0, 0.04, 0.052, 0.25, 6, part(skin, limb));
-    }
-    m.cylinder(0, 1.46, 0, 0.06, 0.06, 0.12, 6, part(skin, 0));
-    m.cylinder(0, 1.55, 0.01, 0.09, 0.125, 0.12, 9, part(skin, 0), { cap: false });
-    m.cylinder(0, 1.67, 0.01, 0.125, 0.12, 0.08, 9, part(skin, 0), { cap: false });
-    m.dome(0, 1.74, -0.005, 0.135, part(hair, 0), 0.75);
-    return m;
-  }
-
   // ---------------------------------------------------------------- traffic
   // Signal phases: 20 s cycle. axis 0 = north/south, 1 = east/west.
   function signalState(i, j, axis, time) {
@@ -433,12 +411,14 @@ const Vehicles = (() => {
 
   // ------------------------------------------------------------ pedestrians
   const SHIRTS = [[0.85, 0.2, 0.18], [0.16, 0.35, 0.62], [0.93, 0.92, 0.88], [0.14, 0.14, 0.16], [0.2, 0.5, 0.35],
-    [0.95, 0.65, 0.15], [0.55, 0.3, 0.55], [0.55, 0.6, 0.66], [0.75, 0.62, 0.48]];
+    [0.95, 0.65, 0.15], [0.55, 0.3, 0.55], [0.55, 0.6, 0.66], [0.75, 0.62, 0.48], [0.22, 0.24, 0.3],
+    [0.7, 0.2, 0.32], [0.32, 0.55, 0.6], [0.9, 0.87, 0.72], [0.45, 0.42, 0.58], [0.28, 0.36, 0.28]];
 
   class Crowd {
-    constructor(world, rnd, count) {
+    constructor(world, rnd, count, variants) {
       this.world = world;
       this.people = [];
+      const V = variants || 8;
       for (let n = 0; n < count; n++) {
         const bx = n % 3 === 0 ? rnd.int(0, world.NX - 1) : rnd.int(3, 4);
         const bz = n % 3 === 0 ? rnd.int(0, world.NZ - 1) : rnd.int(0, 6);
@@ -447,7 +427,8 @@ const Vehicles = (() => {
         this.people.push({
           rect: { x0: r.x0 + inset, x1: r.x1 - inset, z0: r.z0 + inset, z1: r.z1 - inset },
           s: rnd() * 260, dir: rnd.chance(0.5) ? 1 : -1, speed: rnd.range(1.0, 1.6), phase: rnd() * TAU,
-          tint: rnd.pick(SHIRTS), variant: n % 3, ox: 0, oz: 0, panic: 0, x: 0, y: 0.15, z: 0, h: 0,
+          tint: rnd.pick(SHIRTS), variant: n % V, scale: rnd.range(0.93, 1.07),
+          ox: 0, oz: 0, panic: 0, x: 0, y: 0.15, z: 0, h: 0,
         });
       }
     }
@@ -476,13 +457,15 @@ const Vehicles = (() => {
         p.x = x + p.ox;
         p.z = z + p.oz;
         p.y = this.world.groundHeight(p.x, p.z);
-        p.h = p.dir > 0 ? h : h + Math.PI;
+        // Turn the corner instead of snapping round it.
+        const want = p.dir > 0 ? h : h + Math.PI;
+        p.h += wrapAngle(want - p.h) * damp(9, dt);
         p.phase += p.speed * hurry * dt * 4.6;
       }
     }
   }
 
   return {
-    SPECS, BUS_SPEC, body, taxiBody, wheel, withWheels, wheelSpots, bus, person, signalState, Traffic, Crowd,
+    SPECS, BUS_SPEC, body, taxiBody, wheel, withWheels, wheelSpots, bus, signalState, Traffic, Crowd,
   };
 })();

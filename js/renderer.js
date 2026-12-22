@@ -120,6 +120,7 @@ uniform float uWalk;
 uniform vec4 uPose;
 uniform vec2 uSpread;  // lateral arm lift for the side +1 / side -1 arm
 uniform vec2 uElbow;   // elbow bend for the side +1 / side -1 forearm (limbs 5,6)
+uniform vec2 uKnee;    // knee flex amount, constant bend: lower legs (limbs 7,8)
 uniform float uBob;
 #ifdef DEPTH
 uniform mat4 uLightVP;
@@ -140,12 +141,15 @@ void main() {
     paint = extra > 9.5;
     float limb = paint ? extra - 10.0 : extra;
     if (limb > 0.5) {
-      bool leg = limb < 2.5;
-      bool fore = limb > 4.5;                 // 5,6: forearms, hinged at the elbow
-      float arm = fore ? limb - 2.0 : limb;   // a forearm follows its upper arm
+      bool lower = limb > 6.5;                  // 7,8: lower legs below the knee
+      float unit = lower ? limb - 6.0 : limb;   // 7 -> 1, 8 -> 2
+      bool fore = limb > 4.5 && limb < 6.5;     // 5,6: forearms below the elbow
+      float arm = fore ? limb - 2.0 : unit;     // a distal part follows its limb
+      bool leg = unit < 2.5;
       float side = (arm < 1.5 || arm > 3.5) ? 1.0 : -1.0;
-      float shoulderY = 1.42;
-      float spx = arm < 3.5 ? 0.225 : -0.225;
+      float shoulderY = 1.42, elbowY = 1.14, kneeY = 0.50;
+      float spx = arm < 3.5 ? 0.225 : -0.225;   // shoulder x
+      float lpx = unit < 1.5 ? 0.105 : -0.105;  // leg x
       float spread = leg ? 0.0 : (side > 0.0 ? uSpread.x : uSpread.y);
       float amp = leg ? uPose.z : uPose.w;
       float base = leg ? 0.0 : (side > 0.0 ? uPose.x : uPose.y);
@@ -158,27 +162,39 @@ void main() {
         p = vec3(spx + ax * c2 - ay * s2, shoulderY + ax * s2 + ay * c2, p.z);
         n = vec3(n.x * c2 - n.y * s2, n.x * s2 + n.y * c2, n.z);
       }
-      // The elbow rides along with the shoulder, so bend about its moved position.
-      vec3 e = vec3(spx, 1.13, 0.0);
+      // The hinge rides along with the limb above it.
+      vec3 j = leg ? vec3(lpx, kneeY, 0.0) : vec3(spx, elbowY, 0.0);
       if (fore) {
         float c2 = cos(spread), s2 = sin(spread);
-        float ax = e.x - spx, ay = e.y - shoulderY;
-        e = vec3(spx + ax * c2 - ay * s2, shoulderY + ax * s2 + ay * c2, e.z);
-        float er = e.y - pivot;
-        e = vec3(e.x, pivot + er * cos(ang) - e.z * sin(ang), er * sin(ang) + e.z * cos(ang));
+        float ax = j.x - spx, ay = j.y - shoulderY;
+        j = vec3(spx + ax * c2 - ay * s2, shoulderY + ax * s2 + ay * c2, j.z);
+      }
+      if (fore || lower) {
+        float jr = j.y - pivot;
+        j = vec3(j.x, pivot + jr * cos(ang) - j.z * sin(ang), jr * sin(ang) + j.z * cos(ang));
       }
       float c = cos(ang), s = sin(ang), ry = p.y - pivot;
       p = vec3(p.x, pivot + ry * c - p.z * s, ry * s + p.z * c);
       n = vec3(n.x, n.y * c - n.z * s, n.y * s + n.z * c);
+      // Elbow: a fixed bend for the arm.
       if (fore) {
         float bend = side > 0.0 ? uElbow.x : uElbow.y;
         float cb = cos(bend), sb = sin(bend);
-        float by = p.y - e.y, bz = p.z - e.z;
-        p = vec3(p.x, e.y + by * cb - bz * sb, e.z + by * sb + bz * cb);
+        float by = p.y - j.y, bz = p.z - j.z;
+        p = vec3(p.x, j.y + by * cb - bz * sb, j.z + by * sb + bz * cb);
         n = vec3(n.x, n.y * cb - n.z * sb, n.y * sb + n.z * cb);
+      }
+      // Knee: flexes through the stride, most when the leg swings forward.
+      if (lower) {
+        float knee = uKnee.y - uKnee.x * (0.5 + 0.5 * cos(iTint.w) * side);
+        float ck = cos(knee), sk = sin(knee);
+        float ky = p.y - j.y, kz = p.z - j.z;
+        p = vec3(p.x, j.y + ky * ck - kz * sk, j.z + ky * sk + kz * ck);
+        n = vec3(n.x, n.y * ck - n.z * sk, n.y * sk + n.z * ck);
       }
     }
     p.y += uBob * sin(iTint.w * 2.0);
+    p.x += uBob * 0.35 * sin(iTint.w);
     extra = 0.0;
   }
 #ifndef FOLIAGE
@@ -931,9 +947,11 @@ class Renderer {
         const pose = b.pose || POSE_WALK;
         const spread = b.spread || POSE_NONE;
         const elbow = b.elbow || POSE_NONE;
+        const knee = b.knee || POSE_NONE;
         gl.uniform4f(use.u('uPose'), pose[0], pose[1], pose[2], pose[3]);
         gl.uniform2f(use.u('uSpread'), spread[0], spread[1]);
         gl.uniform2f(use.u('uElbow'), elbow[0], elbow[1]);
+        gl.uniform2f(use.u('uKnee'), knee[0], knee[1]);
         gl.uniform1f(use.u('uBob'), b.bob || 0);
       }
       this.drawBatch(b);

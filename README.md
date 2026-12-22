@@ -49,6 +49,14 @@ python3 -m http.server 8000
 - **Street life.** Cars and buses that drive on the right and stop at traffic
   lights, pedestrians who jump out of the way, parked cars, street lamps,
   benches, hydrants and bus stops.
+- **A crowd of real people.** Every pedestrian is a hand-built human — jaw, ears,
+  nose, lips, eyes, hair (short, long, bun, buzz, cap, hijab), hands with fingers,
+  shoes, coats, hoods and bags — in eight different looks and 15 outfit colours.
+  They walk with knees and elbows: the vertex shader hinges the shins under the
+  thighs and the forearms under the arms, adds a hip/shoulder counter-sway and a
+  stride-synced bob, and the crowd damps smoothly around corners instead of
+  snapping 90°. ~3.3 k vertices per person, one draw call per look. See
+  [`docs/NPC-HUMANS.md`](docs/NPC-HUMANS.md).
 - **Nadia (نادية).** One hand-built character among the crowd: a street-style
   content creator in a cropped lilac puffer, wide-leg cargo jeans and lime-soled
   sneakers. She strolls the boulevard sidewalk, stops at photo spots to film
@@ -69,17 +77,17 @@ cash; your cash and best lap are saved in the browser.
 |---|---|
 | `index.html` | Page, HUD and menus |
 | `js/world.js` | City generator |
-| `js/renderer.js` | WebGL 2 renderer: textures, shadows, sky, post-processing |
+| `js/renderer.js` | WebGL 2 renderer: textures, shadows, sky, the walk rig, post-processing |
 | `js/props.js` | Tree and street-furniture meshes |
-| `js/vehicles.js` | Cars, pedestrians, traffic |
-| `js/npc.js` | Nadia: her mesh, her walk rig channels, her behaviour |
+| `js/vehicles.js` | Cars, crowd simulation, traffic |
+| `js/npc.js` | The pedestrian mesh + eight human looks, and Nadia |
 | `js/game.js` | Physics, camera, modes, input |
 | `js/hud.js`, `js/audio.js` | Radar and HUD; synthesised sound |
 | `js/canvas-textures.js` | Shop fronts, signs and decals drawn at load |
 | `js/math.js`, `js/geometry.js` | Vector/matrix math and mesh building |
 | `textures.js` | Photo textures embedded as data URIs (generated) |
 | `textures/source/`, `tools/build_textures.py` | Source images and the script that builds `textures.js` |
-| `assets/npc/` | Nadia's generated reference art and a render of the mesh |
+| `assets/npc/` | Nadia's reference art and renders of Nadia and the crowd |
 
 ## Changing the tree images
 

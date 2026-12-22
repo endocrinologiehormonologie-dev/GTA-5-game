@@ -163,21 +163,25 @@
     }
   }
 
+  // One walk cycle for the whole crowd: hips and shoulders swing, the knees
+  // flex through the stride, the elbows stay softly bent, the body bobs.
+  const WALK_CYCLE = {
+    walk: true, drawDist: 190, bob: 0.022,
+    pose: [0, 0, 0.52, 0.42], spread: [-0.07, 0.07], elbow: [-0.55, -0.55], knee: [0.62, 0.03],
+  };
+
   function buildPeople() {
-    crowd = new Vehicles.Crowd(World, rnd, 120);
-    const looks = [
-      [[0.78, 0.56, 0.42], [0.1, 0.07, 0.05], [0.2, 0.25, 0.38]],
-      [[0.55, 0.38, 0.28], [0.06, 0.05, 0.04], [0.14, 0.14, 0.16]],
-      [[0.86, 0.66, 0.52], [0.36, 0.22, 0.12], [0.58, 0.5, 0.38]],
-    ];
-    looks.forEach(([skin, hair, pants], v) => {
+    const looks = Npc.HUMAN_LOOKS;
+    crowd = new Vehicles.Crowd(World, rnd, 120, looks.length);
+    looks.forEach((look, v) => {
       const instances = crowd.people.filter(p => p.variant === v).map(p => {
-        const inst = instance(p.x, p.y, p.z, p.h, 1, [...p.tint, 0], 0.9, 1.2);
+        const s = p.scale;
+        const inst = instance(p.x, p.y, p.z, p.h, s, [...p.tint, 0], 0.92 * s, 1.25 * s);
         inst.person = p;
         peopleInstances.push(inst);
         return inst;
       });
-      batch([Vehicles.person(skin, hair, pants)], instances, { walk: true, drawDist: 170 });
+      if (instances.length) batch([Npc.human(look)], instances, WALK_CYCLE);
     });
     buildNadia();
   }
@@ -226,7 +230,7 @@
     }
     for (const inst of peopleInstances) {
       const p = inst.person;
-      affine(inst.data, 0, p.x, p.y, p.z, p.h, 0, 0, 1, 1, 1);
+      affine(inst.data, 0, p.x, p.y, p.z, p.h, 0, 0, p.scale, p.scale, p.scale);
       inst.data[15] = p.phase;
       inst.x = p.x;
       inst.y = p.y;
