@@ -26,9 +26,13 @@ const Npc = (() => {
     gold: rgb(0xd8ab48), lips: rgb(0xa8605a), brow: rgb(0x1d1612), eye: rgb(0x2a1d16),
   };
 
-  const cloth = (c, extra) => mat(L.stucco, c, extra);
-  const gloss = (c, extra) => mat(L.carGlass, c, extra);
-  const metal = (c, extra) => mat(L.chrome, c, extra);
+  // Colours are written either as rgb() triples or as 0xRRGGBB literals;
+  // mat() stores whatever it is handed, so normalise here or a hex literal
+  // ends up as NaN in the vertex buffer.
+  const col3 = c => (Array.isArray(c) ? c : typeof c === 'number' ? rgb(c) : [1, 1, 1]);
+  const cloth = (c, extra) => mat(L.stucco, col3(c), extra);
+  const gloss = (c, extra) => mat(L.carGlass, col3(c), extra);
+  const metal = (c, extra) => mat(L.chrome, col3(c), extra);
 
   // ---------------------------------------------------------------- geometry
   function ring(y, rx, rz, n) {
@@ -246,27 +250,26 @@ const Npc = (() => {
     const bagM = cloth(p.bagCol || 0x24242a);
 
     // ---- legs: thighs (1,2) and shins + feet (7,8) ------------------------
-    for (const [x, up, low] of [[0.105, 1, 7], [-0.105, 2, 8]]) {
+    for (const [x, up, low] of [[0.098, 1, 7], [-0.098, 2, 8]]) {
       const thigh = p.shorts ? cloth(skinCol, up) : cloth(p.pant, up);
       const shin = p.shorts ? cloth(skinCol, low) : cloth(p.pant, low);
-      const cuff = p.shorts ? cloth(skinCol, low) : cloth(p.pantDark || darken(p.pant, 0.85), low);
-      m.cylinder(x, 0.475, 0, 0.079 * b, 0.098 * b, 0.44, 8, thigh, { cap: false });   // thigh 0.475..0.915
-      m.cylinder(x, 0.105, 0, 0.052, 0.076 * b, 0.30, 8, shin, { cap: false });         // shin 0.105..0.405
-      m.box(x, 0.050, 0.030, 0.104, 0.096, 0.285, shoe);                                // shoe
-      m.box(x, 0.082, 0.140, 0.092, 0.044, 0.075, shoe);                                // toe box
-      m.box(x, 0.020, 0.030, 0.110, 0.036, 0.300, sole);                                // sole
+      m.cylinder(x, 0.460, 0, 0.074 * b, 0.090 * b, 0.462, 9, thigh, { cap: false });   // thigh 0.460..0.922
+      m.cylinder(x, 0.055, 0, 0.049, 0.078 * b, 0.455, 9, shin, { cap: false });        // shin 0.055..0.510, past the knee
+      m.box(x, 0.058, 0.030, 0.100, 0.112, 0.275, shoe);                                // shoe + ankle
+      m.box(x, 0.086, 0.142, 0.090, 0.046, 0.078, shoe);                                // toe box
+      m.box(x, 0.020, 0.030, 0.106, 0.036, 0.292, sole);                                // sole
     }
 
     // ---- pelvis and torso ------------------------------------------------
     loft(m, [
-      [0.855, 0.146 * b, 0.100 * b], [0.950, 0.143 * b, 0.097 * b],
-      [1.030, 0.133 * b, 0.091 * b], [1.070, 0.127 * b, 0.088 * b],
+      [0.850, 0.163 * b, 0.104 * b], [0.950, 0.158 * b, 0.100 * b],
+      [1.030, 0.140 * b, 0.093 * b], [1.070, 0.129 * b, 0.089 * b],
     ], pant, N);
     m.box(0, 1.045, 0.086 * b, 0.058, 0.030, 0.02, pantD);                    // belt buckle
     const torso = [
       [1.050, 0.122 * b, 0.086 * b], [1.150, 0.127 * b, 0.090 * b], [1.270, 0.150 * b, 0.101 * b],
-      [1.360, 0.172 * b, 0.099 * b], [1.420, 0.192 * b, 0.100 * b], [1.448, 0.150 * b, 0.078 * b],
-      [1.474, 0.106 * b, 0.060 * b],
+      [1.360, 0.168 * b, 0.098 * b], [1.420, 0.180 * b, 0.098 * b], [1.448, 0.164 * b, 0.084 * b],
+      [1.474, 0.104 * b, 0.060 * b],
     ];
     if (p.coat) torso.unshift([0.960, 0.170 * b, 0.118 * b], [1.020, 0.162 * b, 0.110 * b]);
     loft(m, torso, top, N);
@@ -274,7 +277,6 @@ const Npc = (() => {
       domeLow(m, 0.058 * b, 1.278, 0.080 * b, 0.060 * b, top, 0.85, 8, 2);
       domeLow(m, -0.058 * b, 1.278, 0.080 * b, 0.060 * b, top, 0.85, 8, 2);
     }
-    for (const s of [1, -1]) domeLow(m, s * 0.166 * b, 1.396, 0, 0.084 * b, top, 0.62, 8, 2);  // deltoids
     if (p.hood) domeLow(m, 0, 1.388, -0.082 * b, 0.108 * b, top, 0.85, 10, 3);                 // hood roll
     if (p.scarf) {
       m.cylinder(0, 1.400, 0, 0.075, 0.070, 0.06, 10, cloth(p.scarfCol || p.top, 10));
@@ -282,7 +284,7 @@ const Npc = (() => {
     }
 
     // ---- neck and head ---------------------------------------------------
-    m.cylinder(0, 1.428, 0, 0.056, 0.050, 0.098, 8, skin);
+    m.cylinder(0, 1.420, 0, 0.062, 0.054, 0.100, 9, skin);
     loft(hd, [
       [1.506, 0.050, 0.054], [1.518, 0.060, 0.064], [1.536, 0.066, 0.070], [1.560, 0.069, 0.073],
       [1.590, 0.071, 0.076], [1.622, 0.070, 0.075], [1.652, 0.063, 0.069], [1.680, 0.051, 0.057],
@@ -316,12 +318,12 @@ const Npc = (() => {
     } else if (style === 'hijab') {
       const wrap = cloth(p.hijabCol || p.top, 10);
       const rows = [
-        [1.452, 0.132, 0.130], [1.508, 0.122, 0.122], [1.558, 0.108, 0.112],
-        [1.608, 0.102, 0.106], [1.658, 0.100, 0.104], [1.694, 0.082, 0.088], [1.712, 0.044, 0.050],
+        [1.448, 0.116, 0.116], [1.508, 0.108, 0.112], [1.558, 0.100, 0.106],
+        [1.608, 0.096, 0.102], [1.658, 0.094, 0.100], [1.694, 0.078, 0.086], [1.712, 0.042, 0.048],
       ];
       hd.loft(rows.map(([y, rx, rz]) => arcRing(y, rx, rz, 0.92, TAU - 0.92, 11)), wrap, { closed: false });
-      hd.box(0, 1.398, 0.050, 0.150, 0.180, 0.058, wrap);                     // drape on the chest
-      hd.box(0, 1.660, 0.050, 0.130, 0.040, 0.045, wrap);                     // forehead edge
+      hd.box(0, 1.424, 0.048, 0.136, 0.120, 0.050, wrap);                     // drape on the chest
+      hd.box(0, 1.660, 0.050, 0.124, 0.040, 0.045, wrap);                     // forehead edge
     } else {
       loft(hd, [
         [1.706, 0.026, 0.030], [1.696, 0.058, 0.063], [1.680, 0.073, 0.079],
@@ -342,25 +344,41 @@ const Npc = (() => {
       hd.box(0, 1.512, 0.052, 0.062, 0.030, 0.062, hairM);                    // chin
       hd.box(0, 1.552, 0.078, 0.036, 0.014, 0.014, hairM);                    // moustache
     }
-    scaleAbout(hd, 1.43, p.headScale || 1.18);
+    scaleAbout(hd, 1.43, p.headScale || 1.24);
     m.append(hd);
 
     // ---- arms ------------------------------------------------------------
-    for (const [x, up, fore] of [[0.245, 3, 5], [-0.245, 4, 6]]) {
+    for (const [x, up, fore] of [[0.215, 3, 5], [-0.215, 4, 6]]) {
+      // The upper arm is one loft that swells at the deltoid and tucks back in
+      // at the top, so the shoulder reads as muscle, not as a tube beside the body.
+      const R = (cx, y, r) => {
+        const out = [];
+        for (let k = 0; k < 9; k++) {
+          const a = k / 9 * TAU;
+          out.push([cx + Math.cos(a) * r * b, y, Math.sin(a) * r * b]);
+        }
+        return out;
+      };
       if (p.sleeve === 'long') {
-        m.cylinder(x, 1.110, 0, 0.060 * b, 0.066 * b, 0.33, 8, topM(up), { cap: false });   // sleeve
-        m.cylinder(x, 0.900, 0, 0.048, 0.057 * b, 0.23, 8, topM(fore), { cap: false });      // cuffed forearm
+        m.loft([
+          R(x, 1.150, 0.060), R(x, 1.290, 0.074), R(x, 1.362, 0.086), R(x - 0.005, 1.404, 0.084),
+          R(x - 0.014, 1.436, 0.062), R(x - 0.022, 1.458, 0.032),
+        ], topM(up));
+        m.cylinder(x, 0.880, 0, 0.044, 0.058 * b, 0.275, 9, topM(fore), { cap: false });    // 0.880..1.155
       } else {
-        m.cylinder(x, 1.320, 0, 0.065 * b, 0.058 * b, 0.11, 8, topM(up));                    // short sleeve
-        m.cylinder(x, 1.120, 0, 0.046, 0.054 * b, 0.22, 8, cloth(skinCol, up), { cap: false });
-        m.cylinder(x, 0.900, 0, 0.036, 0.046, 0.23, 8, cloth(skinCol, fore), { cap: false });
+        m.loft([
+          R(x, 1.286, 0.080), R(x, 1.336, 0.086), R(x, 1.386, 0.088), R(x - 0.005, 1.416, 0.082),
+          R(x - 0.014, 1.442, 0.060), R(x - 0.022, 1.462, 0.030),
+        ], topM(up));
+        m.cylinder(x, 1.080, 0, 0.048, 0.072 * b, 0.330, 9, cloth(skinCol, up), { cap: false });
+        m.cylinder(x, 0.880, 0, 0.038, 0.056, 0.275, 9, cloth(skinCol, fore), { cap: false });
       }
       m.box(x, 0.872, 0.012, 0.052, 0.074, 0.064, cloth(skinCol, fore));                     // hand
       m.box(x, 0.838, 0.032, 0.048, 0.026, 0.042, cloth(skinCol, fore));                     // fingers
     }
     if (p.phone) {
-      m.box(0.246, 0.866, 0.062, 0.062, 0.115, 0.016, gloss(0x1b2026, 5));                   // phone
-      m.box(0.246, 0.866, 0.071, 0.050, 0.100, 0.004, gloss(0x39506a, 5));                    // screen
+      m.box(0.216, 0.866, 0.062, 0.062, 0.115, 0.016, gloss(0x1b2026, 5));                   // phone
+      m.box(0.216, 0.866, 0.071, 0.050, 0.100, 0.004, gloss(0x39506a, 5));                    // screen
     }
     if (p.bag === 'backpack') {
       m.box(0, 1.230, -0.150 * b, 0.215 * b, 0.300, 0.105, bagM);

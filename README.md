@@ -55,7 +55,7 @@ python3 -m http.server 8000
   They walk with knees and elbows: the vertex shader hinges the shins under the
   thighs and the forearms under the arms, adds a hip/shoulder counter-sway and a
   stride-synced bob, and the crowd damps smoothly around corners instead of
-  snapping 90°. ~3.3 k vertices per person, one draw call per look. See
+  snapping 90°. ~3.5 k vertices per person, one draw call per look. See
   [`docs/NPC-HUMANS.md`](docs/NPC-HUMANS.md).
 - **Nadia (نادية).** One hand-built character among the crowd: a street-style
   content creator in a cropped lilac puffer, wide-leg cargo jeans and lime-soled

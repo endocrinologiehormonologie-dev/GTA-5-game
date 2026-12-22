@@ -7,8 +7,9 @@ walk rig enough joints to move like a person instead of a swinging plank.
 Status: **done** — `js/npc.js` (mesh), `js/renderer.js` (rig), `js/vehicles.js`
 (crowd simulation), `js/game.js` (wiring).
 
-Render of all eight looks, then the same person at four points of the walk cycle:
+Five pedestrians at full height, then all eight looks with the walk cycle, then the faces:
 
+![showcase](../assets/npc/crowd_showcase.jpg)
 ![crowd](../assets/npc/crowd_preview.png)
 ![faces](../assets/npc/crowd_faces.jpg)
 
@@ -78,8 +79,8 @@ the new knee path is a no-op for her, and `uKnee` defaults to `(0, 0)`.
 | Head | 9-ring skull with a real jaw; separate head mesh scaled 1.18× about the neck |
 | Face | nose bridge + tip, lips, chin crease, sclera + iris, brows, ears, sideburns — all sitting **proud of the skull surface** (this was the bug: features placed inside the head are invisible) |
 | Hair | `short`, `long`, `bun`, `buzz`, `cap`, `hijab` — fringe, back slab, sideburns, length-dependent drape |
-| Arms | long sleeves or bare forearms, hands with a separate finger block; the phone-holder carries a phone baked into the right hand |
-| Legs | thighs + shins + cuff ring, chunky shoes with a toe box and a sole |
+| Arms | **one loft per upper arm** that swells at the deltoid (r 0.06 → 0.086) and tucks back in at the top (r 0.03, shifted 2 cm inward), so the shoulder is muscle blending into the trapezius instead of a tube beside the body; cap sleeves or full sleeves; bare or sleeved forearms overlap the elbow by 7 cm; hands with a separate finger block, phone baked into the right hand |
+| Legs | thighs (0.46–0.92) and shins (0.055–0.51) **overlap across the knee** so the joint never opens when it flexes, chunky shoes with a toe box and a sole that swallow the ankle |
 | Accessories | backpack, shoulder bag, scarf, chest, phone, shorts |
 
 People are 1.72–1.79 m before the per-person `scale` of 0.93–1.07 applied at
@@ -125,7 +126,18 @@ In `js/vehicles.js` the crowd also got:
 Panic (a car bearing down) still multiplies speed by 3, which the same rig shows
 as a fast, short-strided jog.
 
-## 5. Checking it without a GPU
+## 5. Two bugs the previews caught
+
+- **Face features buried in the skull.** The eyes, nose and lips were placed at
+  `z ≈ 0.06` while the skull surface at face height is at `z ≈ 0.074`, so they were
+  inside the head and the face rendered blank. They now sit proud of the surface.
+- **`NaN` colours on hair, beards, brows and sclera.** `HUMAN_LOOKS` writes colours
+  as `0xRRGGBB` literals in places, and `mat()` stores whatever it is handed, so
+  `colour[0]` was `undefined` → `NaN` in the vertex buffer. It *looked* like black
+  hair. `cloth()`/`gloss()`/`metal()` now normalise through `col3()`, and all eight
+  looks plus Nadia verify at **0 non-finite components**.
+
+## 6. Checking it without a GPU
 
 This sandbox has no GL context, so the crowd was verified three ways:
 
@@ -136,11 +148,20 @@ node /tmp/render_humans.js out.png      # offline rasteriser of the same shader 
 ```
 
 `/tmp/render_humans.js` replays the shader by hand — hips, knees, elbows, spread,
-bob, sway — with a z-buffer and 2× supersampling, so the strip at the top of this
-page is the actual geometry under the actual rig. A pixel-based check beats a
-guess when the shader cannot run.
+bob, sway — with a z-buffer and 2× supersampling, so the images above are the
+actual geometry under the actual rig. A pixel-based check beats a guess when the
+shader cannot run.
 
-## 6. Step list
+Two traps in that harness, both hit and fixed:
+
+1. It first shaded **per triangle (flat)** while the game interpolates the mesh's
+   smooth vertex normals, so the preview looked like faceted pixel-art that the
+   game never shows. It now interpolates the normals per pixel (Gouraud).
+2. Size is set from the environment (`MODE=strip|faces|showcase`, `PW`, `PH`,
+   `SCALE`, `CY0`), and `CY0` is measured in *supersampled* pixels — passing an
+   output-space offset silently renders an empty frame.
+
+## 7. Step list
 
 - [x] **1.** Extend `SCENE_VS` with `uKnee`, limbs 7/8, joint re-projection and body sway
 - [x] **2.** Write `Npc.human()` — skeleton, body presets, face, hair, hands, feet, bags
@@ -150,4 +171,7 @@ guess when the shader cannot run.
 - [x] **5.** Rebuild `buildPeople()` on `Npc.human` + `WALK_CYCLE`; apply `p.scale` at draw
 - [x] **6.** Render, inspect, fix: tint applied to bare skin (harness bug), buried face
       features, heads too small, shoulders too narrow, arms too short, 7.6 k → 3.3 k vertices
-- [x] **7.** Docs and previews (`assets/npc/crowd_preview.png`, `assets/npc/crowd_faces.jpg`)
+- [x] **7.** Fix what the big renders exposed: knee and ankle gaps, tube-like
+      shoulders (one deltoid loft instead of a dome pad), hip bulge, `NaN` colours,
+      flat-shaded preview harness, head scale 1.06 → 1.24
+- [x] **8.** Docs and previews (`crowd_showcase.jpg`, `crowd_preview.png`, `crowd_faces.jpg`)
