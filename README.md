@@ -65,7 +65,7 @@ cash; your cash and best lap are saved in the browser.
 | `js/props.js` | Tree and street-furniture meshes |
 | `js/vehicles.js` | Cars, pedestrians, traffic |
 | `js/game.js` | Physics, camera, modes, input |
-| `js/hud.js`, `js/audio.js` | Radar and HUD; synthesised sound |
+| `js/hud.js`, `js/audio.js` | Radar and HUD; GTA-5-style audio engine |
 | `js/canvas-textures.js` | Shop fronts, signs and decals drawn at load |
 | `js/math.js`, `js/geometry.js` | Vector/matrix math and mesh building |
 | `textures.js` | Photo textures embedded as data URIs (generated) |
@@ -84,3 +84,16 @@ python3 tools/build_textures.py
 ```
 
 A new frond image may need `FROND_TILT` adjusted at the top of the script.
+
+## Sounds
+
+All audio is GTA-5-style and synthesised live with the Web Audio API — no
+audio files and no build step. The engine is three harmonic-stack wavetable
+voices (low, mid and high revs) through a soft-clip shaper, crossfaded by
+revs with a throttle-tracked lowpass and a brief gain dip on every gear
+change. Tyre screech comes from two resonant squeal bands whose pitch sweeps
+with slip and speed; the horn is a sustained brassy dual tone; crashes are
+inharmonic metal partials over a pitch-dropping sub thump; checkpoints, cash
+and lap rewards play GTA-style UI jingles and a coin ka-ching; boost and a
+quiet city ambience are filtered-noise beds. Everything is built in
+`js/audio.js`, so tweaking a sound means editing its function there.
