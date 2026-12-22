@@ -49,6 +49,13 @@ python3 -m http.server 8000
 - **Street life.** Cars and buses that drive on the right and stop at traffic
   lights, pedestrians who jump out of the way, parked cars, street lamps,
   benches, hydrants and bus stops.
+- **A modern fleet.** Five cars and a city bus rebuilt from generated reference
+  photos: an electric fastback saloon, a compact hatch, a mid-engine coupe, a
+  crossover with a black roof and rails, a pickup with a tall chrome grille, and a
+  low-floor electric bus. Full-width LED light bars front and rear, blanked-off EV
+  noses or deep grilles, flush door handles, painted A/C pillars, four wheel
+  styles (aero, turbine, mesh, truck) and a sliding paint palette. See
+  [`docs/CARS.md`](docs/CARS.md) and `assets/cars/`.
 - **A crowd of real people.** Every pedestrian is a hand-built human — jaw, ears,
   nose, lips, eyes, hair (short, long, bun, buzz, cap, hijab), hands with fingers,
   shoes, coats, hoods and bags — in eight different looks and 15 outfit colours.
@@ -64,8 +71,9 @@ python3 -m http.server 8000
   poses for a selfie when you stop beside her and press <kbd>F</kbd>. She has her
   own mesh, an elbow-hinged walk rig and a small state machine — see
   [`docs/NPC-NADIA.md`](docs/NPC-NADIA.md), with reference art in `assets/npc/`.
-- **GTA-style view.** Low chase camera, golden-hour sun with shadows, haze,
-  bloom and speed blur. The radar shows a GPS route and north marker, with
+- **GTA-style view.** Low chase camera, golden-hour sun with shadows, light haze
+  and bloom, a mild unsharp mask to keep the picture crisp, and speed blur that
+  only kicks in above ~115 km/h. The radar shows a GPS route and north marker, with
   bars for car condition, boost and drift, plus cash and street names.
 
 The time trial has 8 checkpoints. Checkpoints, laps, best laps and drifts earn
@@ -79,7 +87,7 @@ cash; your cash and best lap are saved in the browser.
 | `js/world.js` | City generator |
 | `js/renderer.js` | WebGL 2 renderer: textures, shadows, sky, the walk rig, post-processing |
 | `js/props.js` | Tree and street-furniture meshes |
-| `js/vehicles.js` | Cars, crowd simulation, traffic |
+| `js/vehicles.js` | Car and bus models, wheels, crowd simulation, traffic |
 | `js/npc.js` | The pedestrian mesh + eight human looks, and Nadia |
 | `js/game.js` | Physics, camera, modes, input |
 | `js/hud.js`, `js/audio.js` | Radar and HUD; synthesised sound |
@@ -88,6 +96,7 @@ cash; your cash and best lap are saved in the browser.
 | `textures.js` | Photo textures embedded as data URIs (generated) |
 | `textures/source/`, `tools/build_textures.py` | Source images and the script that builds `textures.js` |
 | `assets/npc/` | Nadia's reference art and renders of Nadia and the crowd |
+| `assets/cars/` | Generated reference photos for the cars, and a render of the fleet |
 
 ## Changing the tree images
 

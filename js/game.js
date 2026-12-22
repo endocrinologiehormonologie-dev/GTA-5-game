@@ -136,7 +136,7 @@
     traffic.add('bus', 4, 1, 4, 2, 1, 0.6, [0.85, 0.36, 0.08]);
     traffic.add('coupe', 4, 2, 4, 1, 0, 0.5, [0.12, 0.25, 0.5]);
     traffic.add('pickup', 4, 1, 4, 0, 1, 0.4, [0.4, 0.42, 0.45]);
-    const types = ['sedan', 'sedan', 'sedan', 'suv', 'suv', 'pickup', 'coupe', 'bus'];
+    const types = ['sedan', 'sedan', 'hatch', 'suv', 'suv', 'hatch', 'pickup', 'coupe', 'bus'];
     for (let tries = 0; traffic.cars.length < 44 && tries < 800; tries++) {
       const [i, j, ni, nj, lane] = traffic.randomSegment();
       const seg = traffic.segment(i, j, ni, nj);
@@ -147,7 +147,7 @@
       if (Math.hypot(x - SPAWN.x, z - SPAWN.z) > 330 && rnd.chance(0.6)) continue;
       traffic.add(rnd.pick(types), i, j, ni, nj, lane, t);
     }
-    for (const type of ['sedan', 'suv', 'pickup', 'coupe', 'bus']) {
+    for (const type of ['sedan', 'hatch', 'suv', 'pickup', 'coupe', 'bus']) {
       const cars = traffic.cars.filter(c => c.type === type);
       const spec = Vehicles.SPECS[type];
       const bus = type === 'bus';
@@ -199,7 +199,7 @@
     playerBody = instance(car.x, car.y, car.z, car.h, 1, [1, 1, 1, 0], 0.9, 3.2);
     batch([Vehicles.taxiBody()], [playerBody], { drawDist: 1e4, lodScale: 100, solid: true });
     playerWheels = [0, 1, 2, 3].map(() => instance(car.x, 0, car.z, car.h, 1, [1, 1, 1, 0], 0.4, 0.6));
-    batch([Vehicles.wheel(Vehicles.SPECS.sedan.wheelR)], playerWheels, { drawDist: 1e4, lodScale: 100, solid: true });
+    batch([Vehicles.wheel(Vehicles.SPECS.sedan.wheelR, 'aero')], playerWheels, { drawDist: 1e4, lodScale: 100, solid: true });
   }
 
   // ------------------------------------------------------- per-frame updates
@@ -854,7 +854,7 @@
     if (state === 'start') introCamera(now / 1000);
     else if (state === 'playing') updateCamera(dt);
 
-    const blur = state === 'playing' ? clamp((Math.abs(car.speed) - 26) / 26, 0, 1) * (car.boosting ? 1 : 0.55) : 0;
+    const blur = state === 'playing' ? clamp((Math.abs(car.speed) - 32) / 26, 0, 1) * (car.boosting ? 1 : 0.5) : 0;
     const focus = state !== 'start' && !CAMERAS[cam.mode].hood ? [car.x, car.y + 0.8, car.z] : null;
     renderer.render(scene, { eye: cam.eye, target: cam.target, fov: cam.fov, focus }, { time: simTime, blur, dim: state === 'paused' ? 0.35 : 1 });
 

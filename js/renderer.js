@@ -24,9 +24,9 @@ const SURFACE = {
 };
 
 const QUALITY = {
-  high: { maxDpr: 1.5, scale: 1, samples: 4, shadow: 2048, pcf: 1, bloom: true, lod: 120, propDist: 420 },
-  medium: { maxDpr: 1, scale: 1, samples: 4, shadow: 1536, pcf: 1, bloom: true, lod: 80, propDist: 300 },
-  low: { maxDpr: 1, scale: 0.75, samples: 0, shadow: 1024, pcf: 0, bloom: false, lod: 45, propDist: 220 },
+  high: { maxDpr: 2, scale: 1, samples: 4, shadow: 2048, pcf: 1, bloom: true, lod: 120, propDist: 420, pixels: 5.0e6, sharpen: 0.45 },
+  medium: { maxDpr: 1.5, scale: 1, samples: 4, shadow: 1536, pcf: 1, bloom: true, lod: 80, propDist: 300, pixels: 3.2e6, sharpen: 0.35 },
+  low: { maxDpr: 1, scale: 0.85, samples: 0, shadow: 1024, pcf: 0, bloom: false, lod: 45, propDist: 220, pixels: 1.8e6, sharpen: 0.3 },
 };
 
 // Plain walking pose: no arm lift, both limbs swinging 0.6 rad.
@@ -483,6 +483,8 @@ uniform sampler2D uBloom;
 uniform float uBloomStrength;
 uniform float uBlur;
 uniform float uDim;
+uniform vec2 uTexel;
+uniform float uSharpen;
 out vec4 frag;
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main() {
@@ -494,6 +496,13 @@ void main() {
     float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     for (int i = 0; i < 7; i++) col += texture(uScene, vUV - d * w * (float(i) + j) / 7.0).rgb;
     col /= 8.0;
+  }
+  // Unsharp mask: puts back the micro-contrast the tone map, bloom and any
+  // display scaling eat, so the picture reads crisp instead of soft.
+  if (uSharpen > 0.001) {
+    vec3 n = texture(uScene, vUV + vec2(uTexel.x, 0.0)).rgb + texture(uScene, vUV - vec2(uTexel.x, 0.0)).rgb
+           + texture(uScene, vUV + vec2(0.0, uTexel.y)).rgb + texture(uScene, vUV - vec2(0.0, uTexel.y)).rgb;
+    col += (col - n * 0.25) * uSharpen;
   }
   col += texture(uBloom, vUV).rgb * uBloomStrength;
   col = aces(col * uSunCol.w);
@@ -800,7 +809,14 @@ class Renderer {
   resize() {
     const gl = this.gl, c = this.canvas, q = this.quality;
     const dpr = Math.min(window.devicePixelRatio || 1, q.maxDpr) * q.scale * this.autoScale;
-    const w = Math.max(2, Math.floor(c.clientWidth * dpr)), h = Math.max(2, Math.floor(c.clientHeight * dpr));
+    let w = Math.max(2, Math.floor(c.clientWidth * dpr)), h = Math.max(2, Math.floor(c.clientHeight * dpr));
+    // Sharper than a fixed DPR cap, but keep the framebuffer sane on 4K screens.
+    const budget = q.pixels || 4e6;
+    if (w * h > budget) {
+      const k = Math.sqrt(budget / (w * h));
+      w = Math.max(2, Math.floor(w * k));
+      h = Math.max(2, Math.floor(h * k));
+    }
     const key = `${w}x${h}x${q.samples}`;
     if (key === this.targetsKey) return;
     this.targetsKey = key;
@@ -1124,7 +1140,9 @@ class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, t.sceneTex);
     gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D, bloom[0].tex);
-    gl.uniform1f(comp.u('uBloomStrength'), this.quality.bloom ? 0.14 : 0);
+    gl.uniform1f(comp.u('uBloomStrength'), this.quality.bloom ? 0.09 : 0);
+    gl.uniform2f(comp.u('uTexel'), 1 / this.width, 1 / this.height);
+    gl.uniform1f(comp.u('uSharpen'), this.quality.sharpen || 0);
     gl.uniform1f(comp.u('uBlur'), view.blur || 0);
     gl.uniform1f(comp.u('uDim'), view.dim === undefined ? 1 : view.dim);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -89,7 +89,7 @@ const World = (() => {
   const park = (x, z, yaw, type, y) => {
     const colours = [[0.82, 0.83, 0.85], [0.12, 0.12, 0.14], [0.55, 0.06, 0.05], [0.1, 0.22, 0.45], [0.92, 0.92, 0.9],
       [0.35, 0.37, 0.4], [0.16, 0.32, 0.24], [0.6, 0.45, 0.28]];
-    type = type || rnd.pick(['sedan', 'sedan', 'suv', 'suv', 'pickup', 'coupe']);
+    type = type || rnd.pick(['sedan', 'sedan', 'hatch', 'hatch', 'suv', 'suv', 'pickup', 'coupe']);
     parked[type].push({ x, y: y || 0, z, yaw, s: 1, tint: [...rnd.pick(colours), 0] });
     const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw));
     const hw = c * 0.98 + s * 2.35, hd = s * 0.98 + c * 2.35;
@@ -916,7 +916,7 @@ const World = (() => {
     signalHeads = [];
     trees = { palmDate: [], palmTall: [], palmFan: [], leafy: [], round: [], bush: [], agave: [] };
     props = { lamp: [], signalPole: [], signalArm: [], signalHead: [], lens: [], bench: [], trash: [], hydrant: [], busStop: [] };
-    parked = { sedan: [], suv: [], pickup: [], coupe: [] };
+    parked = { sedan: [], hatch: [], suv: [], pickup: [], coupe: [] };
     buildRoads();
     buildBlocks();
     buildSignals();
