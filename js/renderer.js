@@ -29,6 +29,10 @@ const QUALITY = {
   low: { maxDpr: 1, scale: 0.75, samples: 0, shadow: 1024, pcf: 0, bloom: false, lod: 45, propDist: 220 },
 };
 
+// Plain walking pose: no arm lift, both limbs swinging 0.6 rad.
+const POSE_WALK = [0, 0, 0.6, 0.6];
+const POSE_NONE = [0, 0];
+
 const GLSL_COMMON = `
 precision highp float;
 precision highp int;
@@ -111,6 +115,12 @@ layout(location = 7) in vec4 iR1;
 layout(location = 8) in vec4 iR2;
 layout(location = 9) in vec4 iTint;
 uniform float uWalk;
+// Pedestrian pose: arm base (side +1), arm base (side -1), leg swing, arm swing.
+// Defaults keep the crowd's plain walk; a character can raise an arm to wave.
+uniform vec4 uPose;
+uniform vec2 uSpread;  // lateral arm lift for the side +1 / side -1 arm
+uniform vec2 uElbow;   // elbow bend for the side +1 / side -1 forearm (limbs 5,6)
+uniform float uBob;
 #ifdef DEPTH
 uniform mat4 uLightVP;
 #endif
@@ -130,13 +140,45 @@ void main() {
     paint = extra > 9.5;
     float limb = paint ? extra - 10.0 : extra;
     if (limb > 0.5) {
-      float side = (limb < 1.5 || limb > 3.5) ? 1.0 : -1.0;
-      float ang = sin(iTint.w) * 0.6 * side;
-      float pivot = limb < 2.5 ? 0.9 : 1.42;
+      bool leg = limb < 2.5;
+      bool fore = limb > 4.5;                 // 5,6: forearms, hinged at the elbow
+      float arm = fore ? limb - 2.0 : limb;   // a forearm follows its upper arm
+      float side = (arm < 1.5 || arm > 3.5) ? 1.0 : -1.0;
+      float shoulderY = 1.42;
+      float spx = arm < 3.5 ? 0.225 : -0.225;
+      float spread = leg ? 0.0 : (side > 0.0 ? uSpread.x : uSpread.y);
+      float amp = leg ? uPose.z : uPose.w;
+      float base = leg ? 0.0 : (side > 0.0 ? uPose.x : uPose.y);
+      float ang = base + sin(iTint.w) * amp * side;
+      float pivot = leg ? 0.9 : shoulderY;
+      // Lateral lift: swing the whole arm out from the body (x/y plane).
+      if (!leg) {
+        float c2 = cos(spread), s2 = sin(spread);
+        float ax = p.x - spx, ay = p.y - shoulderY;
+        p = vec3(spx + ax * c2 - ay * s2, shoulderY + ax * s2 + ay * c2, p.z);
+        n = vec3(n.x * c2 - n.y * s2, n.x * s2 + n.y * c2, n.z);
+      }
+      // The elbow rides along with the shoulder, so bend about its moved position.
+      vec3 e = vec3(spx, 1.13, 0.0);
+      if (fore) {
+        float c2 = cos(spread), s2 = sin(spread);
+        float ax = e.x - spx, ay = e.y - shoulderY;
+        e = vec3(spx + ax * c2 - ay * s2, shoulderY + ax * s2 + ay * c2, e.z);
+        float er = e.y - pivot;
+        e = vec3(e.x, pivot + er * cos(ang) - e.z * sin(ang), er * sin(ang) + e.z * cos(ang));
+      }
       float c = cos(ang), s = sin(ang), ry = p.y - pivot;
       p = vec3(p.x, pivot + ry * c - p.z * s, ry * s + p.z * c);
       n = vec3(n.x, n.y * c - n.z * s, n.y * s + n.z * c);
+      if (fore) {
+        float bend = side > 0.0 ? uElbow.x : uElbow.y;
+        float cb = cos(bend), sb = sin(bend);
+        float by = p.y - e.y, bz = p.z - e.z;
+        p = vec3(p.x, e.y + by * cb - bz * sb, e.z + by * sb + bz * cb);
+        n = vec3(n.x, n.y * cb - n.z * sb, n.y * sb + n.z * cb);
+      }
     }
+    p.y += uBob * sin(iTint.w * 2.0);
     extra = 0.0;
   }
 #ifndef FOLIAGE
@@ -885,6 +927,15 @@ class Renderer {
       const use = thru && !b.solid ? thru : prog;
       if (use !== current) gl.useProgram((current = use).p);
       gl.uniform1f(use.u('uWalk'), b.walk ? 1 : 0);
+      if (b.walk) {
+        const pose = b.pose || POSE_WALK;
+        const spread = b.spread || POSE_NONE;
+        const elbow = b.elbow || POSE_NONE;
+        gl.uniform4f(use.u('uPose'), pose[0], pose[1], pose[2], pose[3]);
+        gl.uniform2f(use.u('uSpread'), spread[0], spread[1]);
+        gl.uniform2f(use.u('uElbow'), elbow[0], elbow[1]);
+        gl.uniform1f(use.u('uBob'), b.bob || 0);
+      }
       this.drawBatch(b);
       gl.uniform1f(use.u('uWalk'), 0);
     }

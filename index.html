@@ -56,6 +56,18 @@
   #banner-title { font: 800 clamp(30px, 5vw, 58px)/1 var(--display); color: var(--gold); letter-spacing: 2px; }
   #banner-sub { margin-top: 6px; font-size: clamp(14px, 1.7vw, 19px); }
 
+  #npc-tag { position: fixed; left: 0; top: 0; padding: 3px 9px 4px; background: rgba(0,0,0,.62);
+    border-left: 2px solid rgba(232,123,166,.85); opacity: 0; transition: opacity .25s;
+    pointer-events: none; white-space: nowrap; z-index: 5; text-shadow: 0 1px 2px #000; }
+  #npc-tag.show { opacity: 1; }
+  #npc-tag b { display: block; font: 700 13px/1.35 var(--display); letter-spacing: 1.6px; color: #f2a8c4; }
+  #npc-tag i { font-style: normal; font-size: 11px; opacity: .9; letter-spacing: .3px; }
+  #npc-tag.ready { border-left-color: #7ce0a1; }
+  #npc-tag.ready i { color: #b9f0c8; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none;
+    transition: opacity .3s ease-out; z-index: 6; }
+  #flash.on { opacity: .8; transition: opacity .04s; }
+
   .overlay { position: fixed; inset: 0; z-index: 10; display: flex; overflow: auto; }
   #start { padding: 16px 6vw;
     background: linear-gradient(90deg, rgba(0,0,0,.82) 0%, rgba(0,0,0,.55) 34%, rgba(0,0,0,0) 62%); }
@@ -128,10 +140,14 @@
 <div id="help" class="hud">
   <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> drive · <kbd>Space</kbd> handbrake · <kbd>Shift</kbd> boost<br>
   <kbd>C</kbd> camera · drag the mouse to look · <kbd>B</kbd> look back<br>
-  <kbd>E</kbd> horn · <kbd>R</kbd> reset · <kbd>T</kbd> mode · <kbd>Esc</kbd> menu · <kbd>H</kbd> help
+  <kbd>E</kbd> horn · <kbd>R</kbd> reset · <kbd>T</kbd> mode · <kbd>Esc</kbd> menu · <kbd>H</kbd> help<br>
+  <kbd>F</kbd> selfie with Nadia on the boulevard · سيلفي مع نادية
 </div>
 
 <div id="banner" class="hud"><div id="banner-title"></div><div id="banner-sub"></div></div>
+
+<div id="npc-tag"></div>
+<div id="flash"></div>
 
 <div id="start" class="overlay">
   <div class="title">
@@ -144,6 +160,7 @@
       <tr><td><kbd>A</kbd> <kbd>D</kbd></td><td>steer</td></tr>
       <tr><td><kbd>Space</kbd> <kbd>Shift</kbd></td><td>handbrake / boost</td></tr>
       <tr><td><kbd>C</kbd></td><td>camera: near / far / hood / aerial</td></tr>
+      <tr><td><kbd>F</kbd></td><td>selfie with Nadia · سيلفي مع نادية</td></tr>
     </table>
     <button id="btn-start" disabled>DRIVE — انطلق</button>
   </div>
@@ -179,6 +196,7 @@
 <script src="js/world.js"></script>
 <script src="js/props.js"></script>
 <script src="js/vehicles.js"></script>
+<script src="js/npc.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/game.js"></script>

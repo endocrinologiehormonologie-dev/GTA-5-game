@@ -29,6 +29,7 @@ python3 -m http.server 8000
 | C / V | Camera: near, far, hood, aerial |
 | Mouse drag / B | Look around / look back |
 | E | Horn |
+| F | Selfie with Nadia (stop beside her first) |
 | R | Reset the car onto the nearest road |
 | T | Time trial ⇄ free roam |
 | M | Mute |
@@ -48,6 +49,13 @@ python3 -m http.server 8000
 - **Street life.** Cars and buses that drive on the right and stop at traffic
   lights, pedestrians who jump out of the way, parked cars, street lamps,
   benches, hydrants and bus stops.
+- **Nadia (نادية).** One hand-built character among the crowd: a street-style
+  content creator in a cropped lilac puffer, wide-leg cargo jeans and lime-soled
+  sneakers. She strolls the boulevard sidewalk, stops at photo spots to film
+  herself, waves at a car crawling past, sprints off if you charge at her, and
+  poses for a selfie when you stop beside her and press <kbd>F</kbd>. She has her
+  own mesh, an elbow-hinged walk rig and a small state machine — see
+  [`docs/NPC-NADIA.md`](docs/NPC-NADIA.md), with reference art in `assets/npc/`.
 - **GTA-style view.** Low chase camera, golden-hour sun with shadows, haze,
   bloom and speed blur. The radar shows a GPS route and north marker, with
   bars for car condition, boost and drift, plus cash and street names.
@@ -64,12 +72,14 @@ cash; your cash and best lap are saved in the browser.
 | `js/renderer.js` | WebGL 2 renderer: textures, shadows, sky, post-processing |
 | `js/props.js` | Tree and street-furniture meshes |
 | `js/vehicles.js` | Cars, pedestrians, traffic |
+| `js/npc.js` | Nadia: her mesh, her walk rig channels, her behaviour |
 | `js/game.js` | Physics, camera, modes, input |
 | `js/hud.js`, `js/audio.js` | Radar and HUD; synthesised sound |
 | `js/canvas-textures.js` | Shop fronts, signs and decals drawn at load |
 | `js/math.js`, `js/geometry.js` | Vector/matrix math and mesh building |
 | `textures.js` | Photo textures embedded as data URIs (generated) |
 | `textures/source/`, `tools/build_textures.py` | Source images and the script that builds `textures.js` |
+| `assets/npc/` | Nadia's generated reference art and a render of the mesh |
 
 ## Changing the tree images
 

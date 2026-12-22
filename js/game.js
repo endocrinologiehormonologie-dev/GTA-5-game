@@ -10,10 +10,11 @@
     set: (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) { /* private mode */ } },
   };
 
-  let renderer, built, traffic, crowd;
+  let renderer, built, traffic, crowd, nadia, nadiaInst, nadiaBatch;
   const scene = { chunks: [], batches: [], markers: [] };
   const vehicleInstances = [], peopleInstances = [], lamps = [];
   let playerBody, playerWheels;
+  const NADIA_SCALE = 0.94;
 
   // 'loading' -> 'start' -> 'playing' <-> 'paused'
   let state = 'loading';
@@ -178,6 +179,16 @@
       });
       batch([Vehicles.person(skin, hair, pants)], instances, { walk: true, drawDist: 170 });
     });
+    buildNadia();
+  }
+
+  // Nadia: one hand-built character with her own mesh, animation and brain.
+  function buildNadia() {
+    nadia = new Npc.Nadia(World);
+    nadiaInst = instance(nadia.x, nadia.y, nadia.z, nadia.h, NADIA_SCALE, [1, 1, 1, 0],
+      0.95 * NADIA_SCALE, 1.45 * NADIA_SCALE);
+    nadiaBatch = batch([Npc.stylePerson()], [nadiaInst],
+      { walk: true, drawDist: 240, pose: nadia.pose, spread: nadia.spread, elbow: nadia.elbow, bob: nadia.bob });
   }
 
   function buildPlayer() {
@@ -220,6 +231,18 @@
       inst.x = p.x;
       inst.y = p.y;
       inst.z = p.z;
+    }
+    if (nadia) {
+      const s = NADIA_SCALE;
+      affine(nadiaInst.data, 0, nadia.x, nadia.y, nadia.z, nadia.h, 0, 0, s, s, s);
+      nadiaInst.data[15] = nadia.phase;
+      nadiaInst.x = nadia.x;
+      nadiaInst.y = nadia.y;
+      nadiaInst.z = nadia.z;
+      nadiaBatch.pose = nadia.pose;
+      nadiaBatch.spread = nadia.spread;
+      nadiaBatch.elbow = nadia.elbow;
+      nadiaBatch.bob = nadia.bob;
     }
     for (const head of lamps) {
       const s = Vehicles.signalState(head.i, head.j, head.axis, simTime);
@@ -617,10 +640,70 @@
       const n = checkpoints[(cpIndex + 1) % checkpoints.length];
       blips.push({ x: n.x, z: n.z, r: 6, color: '#4a90ff' });
     }
+    if (nadia) blips.push({ x: nadia.x, z: nadia.z, r: 4.5, color: '#e87ba6' });
     Hud.drawMap({
       car, camYaw: cam.yaw + cam.yawOffset + (keys.KeyB ? Math.PI : 0), speed: Math.abs(car.speed),
       target: timeTrial ? checkpoints[cpIndex] : null, path: timeTrial ? path : null, blips,
     });
+    placeNadiaTag();
+  }
+
+  // ------------------------------------------------------- Nadia's nameplate
+  const tagProj = M4.create(), tagView = M4.create(), tagVp = M4.create();
+  let tagKey = '';
+  function placeNadiaTag() {
+    const tag = $('npc-tag');
+    const [ex, , ez] = cam.eye;
+    if (state !== 'playing' || !nadia || Math.hypot(nadia.x - ex, nadia.z - ez) > 70) {
+      tag.classList.remove('show');
+      return;
+    }
+    M4.perspective(tagProj, cam.fov, innerWidth / Math.max(innerHeight, 1), 0.2, 400);
+    M4.lookAt(tagView, cam.eye, cam.target, [0, 1, 0]);
+    M4.mul(tagVp, tagProj, tagView);
+    const p = [nadia.x, nadia.y + 2.12, nadia.z];
+    const w = tagVp[3] * p[0] + tagVp[7] * p[1] + tagVp[11] * p[2] + tagVp[15];
+    if (w <= 0.08) {
+      tag.classList.remove('show');
+      return;
+    }
+    const sx = (tagVp[0] * p[0] + tagVp[4] * p[1] + tagVp[8] * p[2] + tagVp[12]) / w;
+    const sy = (tagVp[1] * p[0] + tagVp[5] * p[1] + tagVp[9] * p[2] + tagVp[13]) / w;
+    tag.style.transform = `translate(${((sx * 0.5 + 0.5) * innerWidth).toFixed(1)}px, `
+      + `${((0.5 - sy * 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+    const near = Math.hypot(car.x - nadia.x, car.z - nadia.z) < 6.5 && Math.abs(car.speed) < 1.6;
+    const hint = !near ? '' : nadia.cooldown > 0 ? 'back in ' + Math.ceil(nadia.cooldown) + 's' : 'F — selfie · سيلفي';
+    const key = hint;
+    if (key !== tagKey) {
+      tagKey = key;
+      tag.classList.toggle('ready', hint.startsWith('F'));
+      tag.innerHTML = `<b>NADIA · نادية</b><i>${hint || nadia.subtitle}</i>`;
+    }
+    tag.classList.add('show');
+  }
+
+  function flash() {
+    const el = $('flash');
+    el.classList.add('on');
+    clearTimeout(flash.timer);
+    flash.timer = setTimeout(() => el.classList.remove('on'), 170);
+  }
+
+  function greetNadia() {
+    if (!nadia) return;
+    const result = nadia.greet(car, Math.abs(car.speed));
+    if (result === 'ok') {
+      flash();
+      Sound.chime([784, 988, 1319]);
+      earn(400);
+      Hud.banner('SELFIE WITH NADIA', '+$400  ·  نادية', 2.2);
+    } else if (result === 'far') {
+      Hud.banner('TOO FAR', 'Stop beside Nadia · توقف قرب نادية', 1.3);
+    } else if (result === 'moving') {
+      Hud.banner('STOP THE CAR', 'أوقف السيارة أولا', 1.3);
+    } else {
+      Hud.banner('SHE IS BUSY', 'Nadia needs a minute · نادية مشغولة', 1.3);
+    }
   }
 
   let helpTimer = 0;
@@ -700,6 +783,7 @@
       else if (e.code === 'KeyR') resetCar();
       else if (e.code === 'KeyT') setMode(!timeTrial);
       else if (e.code === 'KeyM') toggleMute();
+      else if (e.code === 'KeyF') greetNadia();
       else if (e.code === 'KeyH') showHelp(helpTimer > 0 ? 0 : 12);
     });
     addEventListener('keyup', e => {
@@ -753,6 +837,7 @@
     }
     traffic.update(dt, simTime, car);
     crowd.update(dt, car, Math.abs(car.speed));
+    if (nadia) nadia.update(dt, car, Math.abs(car.speed));
     if (state === 'playing') updateMode(dt);
   }
 
@@ -839,6 +924,7 @@
     get state() { return state; },
     get renderer() { return renderer; },
     get traffic() { return traffic; },
+    get nadia() { return nadia; },
     // Advance the simulation without drawing.
     step(seconds) {
       for (let t = 0; t < seconds - 1e-6; t += 1 / 60) {
