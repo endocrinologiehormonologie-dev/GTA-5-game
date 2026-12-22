@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sahra City Driver — سائق مدينة الصحراء</title>
+<style>
+  :root { --gold: #f2c53d; --cash: #a8e07a;
+    --display: Pricedown, "Arial Narrow", "Roboto Condensed", "Oswald", Impact, "Noto Sans Arabic", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: #fff;
+    font-family: "Segoe UI", Roboto, Tahoma, "Noto Sans Arabic", sans-serif; user-select: none; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  .hidden { display: none !important; }
+  .hud { position: fixed; pointer-events: none; opacity: 0; transition: opacity .6s;
+    text-shadow: 0 0 2px #000, 1px 1px 2px #000, 0 2px 6px rgba(0,0,0,.5); }
+  body.playing .hud { opacity: 1; }
+
+  #money { top: 18px; right: 24px; text-align: right; }
+  #cash { font: 800 30px/1 var(--display); color: var(--cash); letter-spacing: 1px; }
+
+  #radar { left: 24px; bottom: 20px; width: clamp(170px, 17vw, 270px); }
+  #map { display: block; width: 100%; aspect-ratio: 1.45; border: 2px solid rgba(0,0,0,.65); background: #34373a; }
+  #bars { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 3px; margin-top: 3px; padding: 2px 2px;
+    background: rgba(0,0,0,.55); }
+  .bar { height: 7px; background: rgba(255,255,255,.16); }
+  .bar i { display: block; height: 100%; width: 100%; }
+  #health-bar { background: #5fb25a; }
+  #boost-bar { background: #3f9ee0; }
+  #drift-bar { background: #e9c23c; width: 0; }
+
+  #corner { right: 24px; bottom: 20px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  #street { text-align: right; opacity: 0; transition: opacity .5s; margin-bottom: 4px; }
+  #street.show { opacity: 1; }
+  #street-name { font: italic 700 24px/1.1 var(--display); }
+  #area-name { font-size: 14px; opacity: .9; }
+  #speed { font: 800 38px/1 var(--display); }
+  #speed small { font-size: 14px; letter-spacing: 1px; margin-left: 4px; }
+  #race { display: flex; flex-direction: column; gap: 3px; min-width: 250px; }
+  #race.free { display: none; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 4px 10px;
+    background: linear-gradient(90deg, rgba(0,0,0,.15), rgba(0,0,0,.72)); }
+  .row span { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; }
+  .row b { font: 700 21px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+  .row.best b { color: var(--gold); }
+
+  #help { top: 18px; left: 24px; max-width: 320px; padding: 10px 14px; background: rgba(0,0,0,.68);
+    font-size: 13px; line-height: 1.75; text-shadow: none; transition: opacity .4s; visibility: hidden; }
+  #help.show { visibility: visible; }
+  kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid rgba(255,255,255,.75); border-radius: 3px;
+    font: 700 11px/17px "Segoe UI", sans-serif; text-align: center; }
+
+  #banner { left: 50%; top: 17%; transform: translate(-50%, 8px) scale(.96); text-align: center; white-space: nowrap;
+    visibility: hidden; transition: transform .18s ease-out; }
+  #banner.show { visibility: visible; transform: translate(-50%, 0) scale(1); }
+  #banner-title { font: 800 clamp(30px, 5vw, 58px)/1 var(--display); color: var(--gold); letter-spacing: 2px; }
+  #banner-sub { margin-top: 6px; font-size: clamp(14px, 1.7vw, 19px); }
+
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; overflow: auto; }
+  #start { padding: 16px 6vw;
+    background: linear-gradient(90deg, rgba(0,0,0,.82) 0%, rgba(0,0,0,.55) 34%, rgba(0,0,0,0) 62%); }
+  .title { margin: auto 0; }
+  .title h1 { margin: 0; font: 800 clamp(40px, 6vw, 84px)/.95 var(--display); letter-spacing: 1px;
+    text-shadow: 0 4px 18px rgba(0,0,0,.6); }
+  .title h1 em { display: block; font-style: normal; color: var(--gold); }
+  .title h2 { margin: 10px 0 18px; font-size: clamp(15px, 1.6vw, 20px); font-weight: 500; }
+  .title p { max-width: 430px; margin: 0 0 16px; font-size: 14px; line-height: 1.6; opacity: .9; }
+  table { border-collapse: collapse; font-size: 13px; margin-bottom: 22px; }
+  td { padding: 2px 14px 2px 0; }
+  button { font: 700 15px/1 "Segoe UI", "Noto Sans Arabic", sans-serif; cursor: pointer; border: 0; border-radius: 3px;
+    padding: 13px 34px; background: #fff; color: #111; }
+  button:hover { background: var(--gold); }
+  button:disabled { opacity: .4; cursor: default; }
+  #menu { background: rgba(8,10,14,.62); }
+  .card { margin: auto; width: min(380px, 92vw); padding: 26px 28px; background: rgba(0,0,0,.82); border-top: 4px solid var(--gold); }
+  .card h1 { margin: 0 0 16px; font: 800 30px/1 var(--display); letter-spacing: 2px; }
+  .card button { display: block; width: 100%; margin-bottom: 6px; padding: 11px 14px; text-align: left;
+    background: rgba(255,255,255,.1); color: #fff; }
+  .card button:hover { background: #fff; color: #111; }
+  .card p { margin: 12px 0 0; font-size: 12px; opacity: .7; }
+
+  #loading { z-index: 20; flex-direction: column; justify-content: flex-end; align-items: flex-end; padding: 0 5vw 7vh;
+    background: #0d0d0f; }
+  #load-label { font-size: 14px; letter-spacing: 1px; margin-bottom: 10px; }
+  #load-track { width: min(360px, 80vw); height: 5px; background: rgba(255,255,255,.14); }
+  #load-bar { height: 100%; width: 0; background: var(--gold); transition: width .2s; }
+  #nogl { align-items: center; justify-content: center; z-index: 30; background: #0d0d0f; text-align: center; padding: 24px; }
+
+  @media (max-height: 560px) {
+    .title p, .title table { display: none; }
+    .title h2 { margin-bottom: 12px; }
+    .card { padding: 14px 20px; }
+    .card button { padding: 8px 12px; }
+  }
+  @media (max-width: 720px) {
+    #start { background: linear-gradient(90deg, rgba(0,0,0,.72), rgba(0,0,0,.48) 72%, rgba(0,0,0,.08)); }
+    #race { min-width: 180px; }
+    #speed { font-size: 28px; }
+    #cash { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0"></canvas>
+
+<div id="money" class="hud"><div id="cash">$0</div></div>
+
+<div id="radar" class="hud">
+  <canvas id="map"></canvas>
+  <div id="bars">
+    <div class="bar" title="Car condition"><i id="health-bar"></i></div>
+    <div class="bar" title="Boost"><i id="boost-bar"></i></div>
+    <div class="bar" title="Drift"><i id="drift-bar"></i></div>
+  </div>
+</div>
+
+<div id="corner" class="hud">
+  <div id="street"><div id="street-name"></div><div id="area-name"></div></div>
+  <div id="speed"><span id="kmh">0</span><small>KM/H</small></div>
+  <div id="race">
+    <div class="row"><span>Checkpoint · نقطة</span><b id="cp">0/8</b></div>
+    <div class="row"><span>Time · الوقت</span><b id="time">00:00.0</b></div>
+    <div class="row best"><span>Best · الأفضل</span><b id="best">—</b></div>
+    <div class="row"><span>Laps · لفات</span><b id="laps">0</b></div>
+  </div>
+</div>
+
+<div id="help" class="hud">
+  <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> drive · <kbd>Space</kbd> handbrake · <kbd>Shift</kbd> boost<br>
+  <kbd>C</kbd> camera · drag the mouse to look · <kbd>B</kbd> look back<br>
+  <kbd>E</kbd> horn · <kbd>R</kbd> reset · <kbd>T</kbd> mode · <kbd>Esc</kbd> menu · <kbd>H</kbd> help
+</div>
+
+<div id="banner" class="hud"><div id="banner-title"></div><div id="banner-sub"></div></div>
+
+<div id="start" class="overlay">
+  <div class="title">
+    <h1>SAHRA CITY<em>DRIVER</em></h1>
+    <h2>سائق مدينة الصحراء</h2>
+    <p>Take the yellow taxi down palm-lined Sahra Boulevard: downtown towers, shop streets,
+       the golden mosque and the ocean drive. Follow the route and set your best lap.</p>
+    <table>
+      <tr><td><kbd>W</kbd> <kbd>S</kbd></td><td>accelerate / brake &amp; reverse</td></tr>
+      <tr><td><kbd>A</kbd> <kbd>D</kbd></td><td>steer</td></tr>
+      <tr><td><kbd>Space</kbd> <kbd>Shift</kbd></td><td>handbrake / boost</td></tr>
+      <tr><td><kbd>C</kbd></td><td>camera: near / far / hood / aerial</td></tr>
+    </table>
+    <button id="btn-start" disabled>DRIVE — انطلق</button>
+  </div>
+</div>
+
+<div id="menu" class="overlay hidden">
+  <div class="card">
+    <h1>PAUSED · قائمة</h1>
+    <button id="btn-resume">Resume · متابعة</button>
+    <button id="btn-restart">Restart trial · إعادة</button>
+    <button id="btn-mode">Mode: Time trial</button>
+    <button id="btn-mute">Sound: on · يعمل</button>
+    <button id="btn-quality">Graphics: high</button>
+    <p>Esc to resume. Cash and best lap are saved in this browser.</p>
+  </div>
+</div>
+
+<div id="loading" class="overlay">
+  <div id="load-label">Loading · تحميل</div>
+  <div id="load-track"><div id="load-bar"></div></div>
+</div>
+
+<div id="nogl" class="overlay hidden"><div>
+  <h1>WebGL 2 unavailable</h1>
+  <p>Enable hardware acceleration in your browser settings and refresh this page.</p>
+</div></div>
+
+<script src="textures.js"></script>
+<script src="js/math.js"></script>
+<script src="js/geometry.js"></script>
+<script src="js/canvas-textures.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/world.js"></script>
+<script src="js/props.js"></script>
+<script src="js/vehicles.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
